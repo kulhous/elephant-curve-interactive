@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global Income Growth and Inequality — Interactive Table 1 (ACPSZ 2018)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="data.js"></script>
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --ink:#1d2733; --muted:#67707c;
+    --accent:#0f6f8c; --accent2:#c05621; --line:#e3e1da; --neg:#b3372f; --pos:#20653a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.5 Georgia,'Times New Roman',serif}
+  header{padding:28px 24px 10px;max-width:1250px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px}
+  .sub a{color:var(--accent)}
+  main{max-width:1250px;margin:0 auto;padding:0 24px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+        padding:18px 20px;margin-top:18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .controls{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center;
+            font-family:Helvetica,Arial,sans-serif;font-size:13px}
+  .controls label{color:var(--muted);margin-right:6px}
+  select,button,input[type=text]{font:13px Helvetica,Arial,sans-serif;padding:5px 8px;
+        border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+  button{cursor:pointer}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:6px 12px;background:#fff}
+  .seg button.on{background:var(--accent);color:#fff}
+  .chk{cursor:pointer;user-select:none}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-family:Helvetica,Arial,sans-serif;font-size:12.5px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:14px;
+        border:1px solid var(--line);background:#fdfcf9}
+  .chip .dot{width:9px;height:9px;border-radius:50%}
+  .chip .x{cursor:pointer;color:var(--muted);font-weight:bold;padding:0 2px}
+  .chip .x:hover{color:var(--neg)}
+  .chip.fixed .x{display:none}
+  #addstatus{color:var(--muted);font-size:12.5px;font-family:Helvetica,Arial,sans-serif}
+  table{border-collapse:collapse;width:100%;margin-top:14px;font-size:14.5px}
+  caption{caption-side:top;text-align:left;font-weight:bold;font-size:16px;padding-bottom:8px}
+  th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{border-bottom:2px solid var(--ink);font-family:Helvetica,Arial,sans-serif;font-size:13px}
+  tbody tr:first-child td{font-weight:bold}
+  td .pub{display:block;font-size:11px;color:var(--muted)}
+  .note{color:var(--muted);font-size:12.5px;margin-top:10px;font-family:Helvetica,Arial,sans-serif}
+  .chartbox{position:relative;height:420px;margin-top:12px}
+  h2{font-size:19px;margin:4px 0 2px}
+  .neg{color:var(--neg)}
+  footer{max-width:1250px;margin:0 auto;padding:10px 24px 40px;color:var(--muted);font-size:12.5px;
+         font-family:Helvetica,Arial,sans-serif}
+</style>
+</head>
+<body>
+<header>
+  <h1>Global Income Growth and Inequality</h1>
+  <div class="sub">Interactive version of Table 1 in Alvaredo, Chancel, Piketty, Saez &amp; Zucman (2018),
+    “<a href="https://gabriel-zucman.eu/files/ACPSZ2018.pdf">The Elephant Curve of Global Inequality and Growth</a>”,
+    <i>AEA Papers &amp; Proceedings</i> 108: 103–108. Data: <a href="https://wid.world">WID.world</a>
+    (pretax national income per adult, equal-split couples) — updated <span id="gendate"></span>.</div>
+</header>
+<main>
+
+  <!-- ============ TABLE 1 ============ -->
+  <div class="card">
+    <div class="controls">
+      <span><label>From</label><select id="y0"></select></span>
+      <span><label>To</label><select id="y1"></select></span>
+      <span class="seg" id="mode">
+        <button data-m="growth" class="on">Total growth %</button>
+        <button data-m="capture">Share of growth captured %</button>
+        <button data-m="abs">Avg. income (PPP €)</button>
+      </span>
+      <label class="chk"><input type="checkbox" id="showpub"> show published 2018 figures (1980–2016)</label>
+    </div>
+    <div class="controls" style="margin-top:10px">
+      <span><label>Add country / region</label><select id="addarea"></select>
+        <button id="addbtn">Add</button> <span id="addstatus"></span></span>
+    </div>
+    <div class="chips" id="chips"></div>
+    <table id="t1">
+      <caption id="t1cap"></caption>
+      <thead></thead><tbody></tbody>
+    </table>
+    <div class="note" id="t1note"></div>
+  </div>
+
+  <!-- ============ ELEPHANT ============ -->
+  <div class="card">
+    <h2>The elephant curve — total income growth by percentile, World</h2>
+    <div class="sub" id="esub"></div>
+    <div class="chartbox"><canvas id="elephant"></canvas></div>
+    <div class="note">Global distribution of per-adult pretax income (PPP). The top 1% is split into
+      finer groups (up to the top 0.001%), as in Figure 2 of the paper. Uses the year range selected above.</div>
+  </div>
+
+  <!-- ============ SHARES ============ -->
+  <div class="card">
+    <h2>Income shares over time</h2>
+    <div class="controls">
+      <span><label>Income group</label>
+        <select id="shgroup">
+          <option value="p90p100">Top 10%</option>
+          <option value="p99p100">Top 1%</option>
+          <option value="p99.9p100">Top 0.1%</option>
+          <option value="p50p90">Middle 40%</option>
+          <option value="p0p50" selected>Bottom 50%</option>
+        </select></span>
+    </div>
+    <div class="chartbox"><canvas id="shares"></canvas></div>
+    <div class="note">Share of total pretax national income (as in Figure 1 of the paper; select Top 1% / Bottom 50% and look at the World line for Figure 3). Added countries appear automatically.</div>
+  </div>
+
+  <!-- ============ GINI ============ -->
+  <div class="card">
+    <h2>Gini coefficient of pretax income</h2>
+    <div class="chartbox"><canvas id="gini"></canvas></div>
+    <div class="note">Additional indicator (not in the paper): Gini index of the per-adult pretax income distribution, from WID.world (gptinc).</div>
+  </div>
+
+  <!-- ============ LEVELS ============ -->
+  <div class="card">
+    <h2>Average income levels by group</h2>
+    <div class="controls">
+      <span><label>Region</label><select id="lvlarea"></select></span>
+      <label class="chk"><input type="checkbox" id="lvllog" checked> log scale</label>
+    </div>
+    <div class="chartbox"><canvas id="levels"></canvas></div>
+    <div class="note">Average pretax income per adult in PPP euros (constant prices, converted at the WID PPP rate of the reference year).</div>
+  </div>
+
+  <footer>
+    Built from WID.world via its public API (same source as the paper). The six default columns are bundled in
+    <code>data.js</code> (refresh with <code>python3 update_data.py</code>); countries you add are fetched live
+    from the WID API (internet connection required). Country series are in constant local prices and converted
+    to PPP € for absolute figures; growth rates are real (inflation-adjusted) by construction. Recent years of
+    some series are extrapolated by WID; figures differ slightly from the 2018 publication because WID revises
+    its series (notably China, Europe and world PPP weights).
+  </footer>
+</main>
+
+<script>
+const D = window.WID_DATA;
+if(!D){ document.body.innerHTML = "<p style='padding:40px'>data.js not found — run <code>python3 update_data.py</code> first.</p>"; throw ""; }
+
+const DEF_AREAS = ["CN","QE-PPP","IN","RU","QP-PPP","WO-PPP"];
+let AREAS = [...DEF_AREAS];                     // current table columns (mutable)
+const GROUPS = D.groups;                        // [{code,label}]
+const SHARE_GROUPS = ["p0p50","p50p90","p90p100","p99p100","p99.9p100"];
+const WIDTH = {"p0p100":1,"p0p50":.5,"p50p90":.4,"p90p100":.1,"p99p100":.01,
+               "p99.9p100":.001,"p99.99p100":.0001,"p99.999p100":.00001};
+// Published Table 1 (1980-2016), for comparison:
+const PUB = {"CN":[831,417,785,1316,1920,2421,3112,3752],"QE-PPP":[40,26,34,58,72,76,87,120],
+             "IN":[223,107,112,469,857,1295,2078,3083],"RU":[34,-26,5,190,686,2562,8239,25269],
+             "QP-PPP":[63,5,44,123,206,320,452,629],"WO-PPP":[60,94,43,70,101,133,185,235]};
+const BASE_COLORS = {"CN":"#c0392b","QE-PPP":"#2980b9","IN":"#e67e22","RU":"#8e44ad",
+                     "QP-PPP":"#16a085","WO-PPP":"#2c3e50"};
+const PALETTE = ["#b57f0f","#5d8a3c","#a34a76","#3d7ea6","#7f5539","#496b6e","#99522b",
+                 "#41618e","#7d803a","#8a4f4f","#4a7360","#6b5b95"];
+let paletteIdx = 0;
+const COLORS = {...BASE_COLORS};
+const colorFor = a => COLORS[a] ?? (COLORS[a] = PALETTE[paletteIdx++ % PALETTE.length]);
+
+document.getElementById('gendate').textContent = (D.meta.generated||"").slice(0,10);
+
+const avg = (a,g) => (D.areas[a] && D.areas[a].avg[g]) || {};
+const val = (a,g,y) => { const v = avg(a,g)[y]; return v===undefined?null:v; };
+const ppp = a => D.areas[a].pppEur || 1;
+
+/* ---------- years ---------- */
+const y0sel = document.getElementById('y0'), y1sel = document.getElementById('y1');
+function rebuildYears(){
+  const keep0 = y0sel.value, keep1 = y1sel.value;
+  const yearSet = new Set();
+  AREAS.forEach(a => Object.keys(avg(a,"p0p50")).forEach(y => yearSet.add(+y)));
+  const YEARS = [...yearSet].sort((x,y)=>x-y);
+  y0sel.innerHTML = ""; y1sel.innerHTML = "";
+  YEARS.forEach(y => { y0sel.add(new Option(y,y)); y1sel.add(new Option(y,y)); });
+  y0sel.value = YEARS.includes(+keep0) ? keep0 : (YEARS.includes(1980) ? 1980 : YEARS[0]);
+  y1sel.value = YEARS.includes(+keep1) ? keep1 : YEARS[YEARS.length-1];
+}
+rebuildYears();
+
+let MODE = "growth";
+document.querySelectorAll('#mode button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#mode button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); MODE = b.dataset.m; renderTable();
+});
+[y0sel,y1sel,document.getElementById('showpub')].forEach(el => el.onchange = ()=>{renderTable(); renderElephant();});
+
+const fmt = (v,dec=0) => v===null||!isFinite(v) ? "–" :
+  v.toLocaleString("en-US",{maximumFractionDigits:dec,minimumFractionDigits:dec});
+const fmtSigned = v => v===null||!isFinite(v) ? "–" :
+  (v<0?`<span class="neg">−${fmt(Math.abs(v))}</span>`:fmt(v));
+
+function growth(a,g,y0,y1){
+  const v0=val(a,g,y0), v1=val(a,g,y1);
+  return (v0===null||v1===null||v0<=0) ? null : (v1/v0-1)*100;
+}
+function capture(a,g,y0,y1){
+  const t0=val(a,"p0p100",y0), t1=val(a,"p0p100",y1);
+  const v0=val(a,g,y0), v1=val(a,g,y1);
+  if([t0,t1,v0,v1].some(x=>x===null) || (t1-t0)===0) return null;
+  return WIDTH[g]*(v1-v0)/(t1-t0)*100;
+}
+
+/* ---------- table ---------- */
+function renderTable(){
+  const y0=+y0sel.value, y1=+y1sel.value;
+  const showpub = document.getElementById('showpub').checked && MODE==="growth";
+  const head = document.querySelector('#t1 thead'), body = document.querySelector('#t1 tbody');
+  document.getElementById('t1cap').textContent = {
+    growth:`Total real income growth per adult, ${y0}–${y1} (%)`,
+    capture:`Share of total real income growth captured by each group, ${y0}–${y1} (%)`,
+    abs:`Average pretax income per adult (PPP €), ${y0} → ${y1}`}[MODE];
+  head.innerHTML = "<tr><th>Income group</th>" +
+    AREAS.map(a=>`<th>${D.areas[a].name}</th>`).join("") + "</tr>";
+  body.innerHTML = GROUPS.map((g,i) => {
+    const cells = AREAS.map(a => {
+      let inner;
+      if(MODE==="growth"){
+        inner = fmtSigned(growth(a,g.code,y0,y1));
+        if(showpub) inner += (PUB[a] && y0===1980 && y1===2016)
+          ? `<span class="pub">pub. ${PUB[a][i]}</span>` : `<span class="pub">&nbsp;</span>`;
+      } else if(MODE==="capture"){
+        inner = fmtSigned(capture(a,g.code,y0,y1));
+      } else {
+        const v0=val(a,g.code,y0), v1=val(a,g.code,y1), p=ppp(a);
+        inner = (v0===null||v1===null) ? "–" : `${fmt(v0/p)} → <b>${fmt(v1/p)}</b>`;
+      }
+      return `<td>${inner}</td>`;
+    }).join("");
+    return `<tr><td>${g.label}</td>${cells}</tr>`;
+  }).join("");
+  document.getElementById('t1note').innerHTML =
+    (MODE==="capture"
+      ? "Group population weight × its change in average income, as a share of the change in overall average income. Rows overlap (top 1% is part of top 10%), so rows do not sum to 100."
+      : MODE==="abs"
+      ? "Constant-price series converted to PPP euros at the WID reference-year PPP rate."
+      : "Real (inflation-adjusted) growth of average pretax national income per adult, equal-split couples.")
+    + (document.getElementById('showpub').checked && MODE==="growth" && !(+y0sel.value===1980&&+y1sel.value===2016)
+      ? " <b>Published figures shown only for 1980–2016 (set the range accordingly).</b>" : "");
+}
+
+/* ---------- add/remove countries ---------- */
+const addsel = document.getElementById('addarea');
+(D.catalog||[]).forEach(c => { if(!DEF_AREAS.includes(c.c)) addsel.add(new Option(c.n, c.c)); });
+const API = "https://rfap9nitz6.execute-api.eu-west-1.amazonaws.com/prod/";
+const KEY = "rYFByOB0ioaPATwHtllMI71zLOZSK0Ic5veQonJP";   // public key of wid.world / wid R package
+const cache = {};
+
+async function widFetch(area, vars){
+  const url = API + "countries-variables?countries=" + encodeURIComponent(area) +
+              "&variables=" + vars.join(",") + "&years=all";
+  const r = await fetch(url, {headers:{"x-api-key": KEY}});
+  let payload = await r.json();
+  if(payload && payload.status === "payload_too_large")
+    payload = await (await fetch(payload.download_url)).json();
+  const series = {};
+  for(const [v, entries] of Object.entries(payload||{}))
+    for(const entry of entries)
+      for(const content of Object.values(entry)){
+        const s = {};
+        (content.values||[]).forEach(p => { if(p.v!==null&&p.v!==undefined) s[p.y]=p.v; });
+        series[v] = s;
+      }
+  return series;
+}
+async function fetchArea(code, name){
+  if(cache[code]) return cache[code];
+  const vars = [
+    ...GROUPS.map(g=>`aptinc_${g.code}_992_j`),
+    ...SHARE_GROUPS.map(g=>`sptinc_${g}_992_j`),
+    "gptinc_p0p100_992_j",
+    ...(code.includes("-") ? [] : ["xlceup_p0p100_999_i"]),
+  ];
+  const series = await widFetch(code, vars);
+  // US states are in USD: use the US PPP rate; WID -PPP aggregates are already in PPP €.
+  let pppS = series["xlceup_p0p100_999_i"];
+  if(!pppS && code.startsWith("US-"))
+    pppS = (await widFetch("US", ["xlceup_p0p100_999_i"]))["xlceup_p0p100_999_i"];
+  const pppEur = pppS && Object.keys(pppS).length
+    ? pppS[Math.max(...Object.keys(pppS).map(Number))] : 1;
+  const a = {name, pppEur, avg:{}, share:{}, gini: series["gptinc_p0p100_992_j"]||{}};
+  GROUPS.forEach(g => a.avg[g.code] = series[`aptinc_${g.code}_992_j`]||{});
+  SHARE_GROUPS.forEach(g => a.share[g] = series[`sptinc_${g}_992_j`]||{});
+  if(!Object.keys(a.avg.p0p100).length) throw new Error("no distribution data on WID for this area");
+  cache[code] = a;
+  return a;
+}
+
+const status = document.getElementById('addstatus');
+document.getElementById('addbtn').onclick = async () => {
+  const code = addsel.value, name = addsel.options[addsel.selectedIndex].text;
+  if(AREAS.includes(code)) return;
+  status.textContent = `loading ${name} …`;
+  try{
+    D.areas[code] = await fetchArea(code, name);
+    AREAS.push(code); colorFor(code);
+    status.textContent = "";
+    rebuildYears(); renderChips(); renderAllDynamic();
+  }catch(e){ status.textContent = `✗ ${name}: ${e.message||"fetch failed"}`; }
+};
+function removeArea(code){
+  AREAS = AREAS.filter(a=>a!==code);
+  rebuildYears(); renderChips(); renderAllDynamic();
+}
+function renderChips(){
+  document.getElementById('chips').innerHTML = AREAS.map(a =>
+    `<span class="chip ${DEF_AREAS.includes(a)?"fixed":""}">
+       <span class="dot" style="background:${colorFor(a)}"></span>${D.areas[a].name}
+       <span class="x" onclick="removeArea('${a}')" title="remove">×</span></span>`).join("");
+}
+
+/* ---------- elephant curve ---------- */
+const EG = D.elephant.groups, EAVG = D.elephant.avg;
+const elabels = EG.map(g => g.split("p")[1]);   // lower bound of each group
+let elephantChart=null;
+function renderElephant(){
+  const y0=+y0sel.value, y1=+y1sel.value;
+  const data = EG.map(g => {
+    const s=EAVG[g]||{}, v0=s[y0], v1=s[y1];
+    return (v0===undefined||v1===undefined||v0<=0) ? null : (v1/v0-1)*100;
+  });
+  const b50 = capture("WO-PPP","p0p50",y0,y1), t1c = capture("WO-PPP","p99p100",y0,y1);
+  document.getElementById('esub').textContent =
+    (b50!==null&&t1c!==null)
+    ? `World, ${y0}–${y1}. Bottom 50% captured ${b50.toFixed(0)}% of total growth; top 1% captured ${t1c.toFixed(0)}%.`
+    : `World, ${y0}–${y1}.`;
+  const cfg = {
+    type:"line",
+    data:{labels:elabels,
+      datasets:[{data, label:`growth ${y0}–${y1} (%)`, borderColor:"#c05621",
+        backgroundColor:"rgba(192,86,33,.12)", fill:true, pointRadius:0, borderWidth:2.5, spanGaps:true}]},
+    options:{maintainAspectRatio:false, animation:false,
+      scales:{x:{title:{display:true,text:"Income group (percentile of global distribution)"},
+                 ticks:{maxTicksLimit:20}},
+              y:{title:{display:true,text:"Total real income growth (%)"}}},
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{title:(it)=>"Percentile group "+EG[it[0].dataIndex],
+                            label:(it)=> (it.parsed.y===null?"n/a":it.parsed.y.toFixed(0)+" %")}}}}
+  };
+  if(elephantChart){elephantChart.data=cfg.data;
+    elephantChart.options.plugins.tooltip=cfg.options.plugins.tooltip; elephantChart.update();}
+  else elephantChart = new Chart(document.getElementById('elephant'), cfg);
+}
+
+/* ---------- time-series helpers ---------- */
+function tsDatasets(getter){
+  return AREAS.map(a => {
+    const s = getter(a); if(!s || !Object.keys(s).length) return null;
+    const pts = Object.entries(s).map(([y,v])=>({x:+y,y:v})).sort((p,q)=>p.x-q.x)
+                 .filter(p=>p.x>=1900);
+    return {label:D.areas[a].name, data:pts, borderColor:colorFor(a), backgroundColor:colorFor(a),
+            pointRadius:0, borderWidth:2, spanGaps:true};
+  }).filter(Boolean);
+}
+const tsOptions = (ytitle,pct) => ({maintainAspectRatio:false, animation:false, parsing:false,
+  scales:{x:{type:"linear",ticks:{callback:v=>v}},
+          y:{title:{display:true,text:ytitle},
+             ticks:{callback:v=>pct?(v*100).toFixed(0)+"%":v.toLocaleString()}}},
+  plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${pct?(c.parsed.y*100).toFixed(1)+"%":c.parsed.y.toLocaleString()}`}},
+           legend:{labels:{boxWidth:14}}},
+  interaction:{mode:"nearest",axis:"x",intersect:false}});
+
+let sharesChart=null, giniChart=null;
+function renderShares(){
+  const g = document.getElementById('shgroup').value;
+  const ds = tsDatasets(a => D.areas[a].share[g]);
+  if(sharesChart){sharesChart.data.datasets=ds;sharesChart.update();}
+  else sharesChart = new Chart(document.getElementById('shares'),
+    {type:"line",data:{datasets:ds},options:tsOptions("Share of national income",true)});
+}
+document.getElementById('shgroup').onchange = renderShares;
+function renderGini(){
+  const ds = tsDatasets(a=>D.areas[a].gini);
+  if(giniChart){giniChart.data.datasets=ds;giniChart.update();}
+  else giniChart = new Chart(document.getElementById('gini'),
+    {type:"line",data:{datasets:ds},options:tsOptions("Gini coefficient",false)});
+}
+
+/* ---------- levels ---------- */
+const lvlarea = document.getElementById('lvlarea');
+function rebuildLvlAreas(){
+  const keep = lvlarea.value;
+  lvlarea.innerHTML = "";
+  AREAS.forEach(a => lvlarea.add(new Option(D.areas[a].name,a)));
+  lvlarea.value = AREAS.includes(keep) ? keep : "WO-PPP";
+}
+const GCOL=["#2c3e50","#20653a","#0f6f8c","#c05621","#b3372f","#8e44ad","#b57f0f","#5d6d7e"];
+let levelsChart=null;
+function renderLevels(){
+  const a = lvlarea.value, p = ppp(a);
+  const log = document.getElementById('lvllog').checked;
+  const ds = GROUPS.map((g,i) => {
+    const s = avg(a,g.code);
+    return {label:g.label, borderColor:GCOL[i], pointRadius:0, borderWidth:2, spanGaps:true,
+      data:Object.entries(s).map(([y,v])=>({x:+y,y:v/p})).sort((m,n)=>m.x-n.x).filter(q=>q.x>=1900)};
+  });
+  const opt = tsOptions("Average income per adult (PPP €)",false);
+  opt.scales.y.type = log ? "logarithmic" : "linear";
+  if(levelsChart){levelsChart.data.datasets=ds;levelsChart.options=opt;levelsChart.update();}
+  else levelsChart = new Chart(document.getElementById('levels'),{type:"line",data:{datasets:ds},options:opt});
+}
+lvlarea.onchange = renderLevels;
+document.getElementById('lvllog').onchange = renderLevels;
+
+function renderAllDynamic(){
+  renderTable(); renderElephant(); renderShares(); renderGini();
+  rebuildLvlAreas(); renderLevels();
+}
+renderChips(); renderAllDynamic();
+</script>
+</body>
+</html>
